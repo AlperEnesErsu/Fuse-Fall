@@ -28,7 +28,8 @@ const cleanOutDir = (): Plugin => {
 /**
  * Emits sw.js after bundling with the exact list of built files, so the whole
  * game is cached on first visit and then runs with no network (NFR-02).
- * The cache name is a hash of that list, so each release replaces the old cache.
+ * The cache name is a hash of that list and of the files whose names never change,
+ * so each release replaces the old cache.
  */
 const offlineServiceWorker = (): Plugin => ({
   name: 'offline-service-worker',
@@ -39,7 +40,9 @@ const offlineServiceWorker = (): Plugin => ({
     // The page by its file name, not './': some hosts (a Next.js site) drop the trailing slash of a folder address.
     // index.html is written after this hook runs, so it is not in `bundle` yet: listed by name.
     const files = ['index.html', ...publicFiles, ...Object.keys(bundle).filter((f) => f !== 'index.html')].map((f) => (f.startsWith('./') ? f : `./${f}`));
-    const version = createHash('sha256').update(files.join('\n')).digest('hex').slice(0, 12);
+    const hash = createHash('sha256').update(files.join('\n')).update(readFileSync('index.html'));
+    for (const f of publicFiles) hash.update(readFileSync(resolve('public', f)));
+    const version = hash.digest('hex').slice(0, 12);
     this.emitFile({
       type: 'asset',
       fileName: 'sw.js',
@@ -54,7 +57,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('fuse-and-fall-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

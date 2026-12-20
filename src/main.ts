@@ -64,10 +64,12 @@ try {
 
 // Offline support (NFR-02) for the web build. The native app already ships its files, so it needs none.
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !Capacitor.isNativePlatform()) {
-  // A page the old worker served: when a new release takes over, say so and let the player reload when it suits them.
-  const updating = Boolean(navigator.serviceWorker.controller);
+  // When a new release takes over, say so and let the player reload when it suits them.
+  // On a first visit the first worker to take over is this release's own, so that one is not news.
+  let controlled = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (updating) showUpdateNotice(uiRoot, () => location.reload());
+    if (controlled) showUpdateNotice(uiRoot, () => location.reload());
+    controlled = true;
   });
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register('./sw.js').then((registration) => {

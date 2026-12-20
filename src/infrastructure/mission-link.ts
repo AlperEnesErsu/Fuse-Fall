@@ -14,7 +14,12 @@ export const linkBase = (): string | undefined => {
 /** The mission code a link opened the game with, taken off the address so a reload does not replay it. */
 export const takeLinkedCode = (): string | undefined => {
   if (Capacitor.isNativePlatform() || !location.hash.includes('FF1-')) return undefined;
-  const hash = decodeURIComponent(location.hash.slice(1));
+  const hash = location.hash.slice(1);
   history.replaceState(null, '', location.pathname + location.search);
-  return hash;
+  try {
+    return decodeURIComponent(hash);
+  } catch {
+    // A link cut in the middle of an escape: the game opens and says the code is wrong.
+    return hash;
+  }
 };

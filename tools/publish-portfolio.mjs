@@ -17,7 +17,8 @@ if (!existsSync(resolve(portfolio, 'next.config.ts')) || !existsSync(resolve(por
   process.exit(1);
 }
 
-execSync('npm run build', { stdio: 'inherit', env: { ...process.env, VITE_SITE_URL: `${SITE}/${FOLDER}` } });
+// A release build: a local .env.local may have every city unlocked for testing.
+execSync('npm run build:release', { stdio: 'inherit', env: { ...process.env, VITE_SITE_URL: `${SITE}/${FOLDER}` } });
 
 const target = resolve(portfolio, 'public', FOLDER);
 // The game's folder is the game's alone: replaced whole, so old bundles do not pile up.

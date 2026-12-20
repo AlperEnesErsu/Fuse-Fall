@@ -41,4 +41,11 @@ describe('mission links', () => {
     at('https://fuse.test/play/#about');
     expect(takeLinkedCode()).toBeUndefined();
   });
+
+  it('a broken link still opens the game, with a clean address', () => {
+    // A chat app can cut a link in the middle of an escape: a throw here would crash every reload.
+    const replaced = at('https://fuse.test/play/#FF1-%');
+    expect(takeLinkedCode()).toBe('FF1-%');
+    expect(replaced).toEqual(['/play/']);
+  });
 });
