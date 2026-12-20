@@ -124,7 +124,7 @@ export const tr = {
       format: 'Bu bir bölüm kodu gibi görünmüyor.',
       'too-large': 'Kod çok uzun.',
       'invalid-level': 'Bu kod geçerli bir bölüm değil.',
-      'not-editable': 'Bu bölüm kurucuda açılamaz (araç, varil veya gülle içeriyor).',
+      'not-editable': 'Bu bölüm kurucuda açılamaz (araç veya gülle içeriyor).',
     },
   },
   editor: {
@@ -148,7 +148,7 @@ export const tr = {
       size: 'Bu boyut olmaz.',
       outside: 'Dünyanın dışına koyulamaz.',
       'low-target': 'Hedef yerden uzakta başlamalı: bir şeyin üstüne koy.',
-      overlap: 'Bloklar üst üste binemez.',
+      overlap: 'Orada zaten bir şey var.',
     },
     done: {
       title: 'Bölüm hazır',

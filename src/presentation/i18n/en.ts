@@ -121,7 +121,7 @@ export const en: Strings = {
       format: 'That does not look like a mission code.',
       'too-large': 'That code is too long.',
       'invalid-level': 'That code is not a valid mission.',
-      'not-editable': 'This mission cannot open in the builder (it has vehicles, barrels or a ball).',
+      'not-editable': 'This mission cannot open in the builder (it has vehicles or a ball).',
     },
   },
   editor: {
@@ -145,7 +145,7 @@ export const en: Strings = {
       size: 'That size will not work.',
       outside: 'That is outside the world.',
       'low-target': 'A target must start clear of the ground: put it on top of something.',
-      overlap: 'Blocks cannot overlap.',
+      overlap: 'Something is already there.',
     },
     done: {
       title: 'Mission ready',

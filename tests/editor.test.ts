@@ -214,6 +214,32 @@ describe('barrels (a workshop part)', () => {
     expect(addBarrel(emptyDraft(), { x: 200, y: WORLD.groundY + 10 })).toEqual({ ok: false, error: 'outside' });
   });
 
+  it('are never covered by a block placed later', () => {
+    const b = addBarrel(emptyDraft(), { x: 200, y: 300 });
+    if (!b.ok) throw new Error('setup');
+    expect(addBlock(b.value, block(180, 440))).toEqual({ ok: false, error: 'overlap' });
+    // Standing on the barrel or beside it only touches it.
+    expect(addBlock(b.value, block(180, WORLD.groundY - 32 - 40)).ok).toBe(true);
+    expect(addBlock(b.value, block(216, 440)).ok).toBe(true);
+  });
+
+  it('rest on the seam of two blocks side by side, not fall through it', () => {
+    const left = addBlock(emptyDraft(), block(480, 300));
+    const both = left.ok ? addBlock(left.value, block(520, 300)) : left;
+    if (!both.ok) throw new Error('setup');
+    const r = addBarrel(both.value, { x: 520, y: 250 });
+    expect(r.ok && r.value.barrels).toEqual([{ x: 520, y: 284 }]);
+  });
+
+  it('drop with the block under them when it is removed', () => {
+    const a = addBlock(emptyDraft(), block(500, 400));
+    const b = a.ok ? addBarrel(a.value, { x: 520, y: 350 }) : a;
+    if (!b.ok) throw new Error('setup');
+    const after = removeAt(b.value, { x: 520, y: 430 });
+    expect(after.blocks).toEqual([]);
+    expect(after.barrels).toEqual([{ x: 520, y: WORLD.groundY - 16 }]);
+  });
+
   it('stop at the limit', () => {
     let d = emptyDraft();
     for (let i = 0; i < DRAFT_LIMITS.barrels; i++) {

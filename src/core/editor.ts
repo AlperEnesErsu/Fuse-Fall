@@ -58,6 +58,10 @@ export const BASIC_MATERIALS: readonly DraftMaterial[] = ['wood', 'concrete', 'm
 /** A barrel's radius, as the session builds it. */
 const BARREL_R = 16;
 
+/** Whether a barrel centred at `p` would be inside a block; standing on it or beside it only touches. */
+const barrelInside = (b: Rect, p: Vec2): boolean =>
+  p.x + BARREL_R > b.x && p.x - BARREL_R < b.x + b.w && p.y + BARREL_R > b.y + 0.5 && p.y - BARREL_R < b.y + b.h;
+
 /** Blocks are placed on a 10 px grid, so the mission lines up when shared. */
 export const snap = (v: number): number => Math.round(v / 10) * 10;
 
@@ -75,7 +79,7 @@ export const addBlock = (draft: Draft, block: DraftBlock): Result<Draft, 'full' 
   const overlaps = draft.blocks.some(
     (b) => block.x < b.x + b.w && b.x < block.x + block.w && block.y < b.y + b.h && b.y < block.y + block.h,
   );
-  if (overlaps) return err('overlap');
+  if (overlaps || draft.barrels.some((p) => barrelInside(block, p))) return err('overlap');
   return ok({ ...draft, blocks: [...draft.blocks, block] });
 };
 
@@ -90,21 +94,40 @@ const contains = (r: Rect, p: Vec2): boolean => p.x >= r.x && p.x <= r.x + r.w &
 
 /**
  * A barrel for a tap: it drops onto the first surface below the tap, the ground or the top
- * of a block wide enough to hold it, so it stands still until something sets it off.
+ * of a block (or of two at the same height) wide enough to hold it, so it stands still until
+ * something sets it off.
  */
 export const addBarrel = (draft: Draft, at: Vec2): Result<Draft, 'full' | 'outside' | 'overlap'> => {
   if (draft.barrels.length >= DRAFT_LIMITS.barrels) return err('full');
   if (at.x < BARREL_R || at.x > WORLD.width - BARREL_R || at.y > WORLD.groundY) return err('outside');
   const x = snap(at.x);
-  const holders = draft.blocks.filter((b) => b.x <= x - BARREL_R / 2 && x + BARREL_R / 2 <= b.x + b.w && b.y >= at.y - BARREL_R);
+  const under = (b: DraftBlock, side: number): boolean => b.x <= side && side <= b.x + b.w;
+  const holders = draft.blocks.filter(
+    (b) =>
+      b.y >= at.y - BARREL_R &&
+      under(b, x - BARREL_R / 2) &&
+      draft.blocks.some((o) => o.y === b.y && under(o, x + BARREL_R / 2)),
+  );
   const surface = Math.min(WORLD.groundY, ...holders.map((b) => b.y));
   const p = { x, y: surface - BARREL_R };
   if (p.y - BARREL_R < 0) return err('outside');
   // A barrel may sit on a block, never inside one or another barrel.
-  const inBlock = draft.blocks.some((b) => p.x + BARREL_R > b.x && p.x - BARREL_R < b.x + b.w && p.y + BARREL_R > b.y + 0.5 && p.y - BARREL_R < b.y + b.h);
+  const inBlock = draft.blocks.some((b) => barrelInside(b, p));
   const crowded = draft.barrels.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < BARREL_R * 2);
   if (inBlock || crowded) return err('overlap');
   return ok({ ...draft, barrels: [...draft.barrels, p] });
+};
+
+/** Takes a block away. The barrels on top of it drop to the next surface; one with no room there goes too. */
+const removeBlock = (draft: Draft, index: number): Draft => {
+  const gone = draft.blocks[index];
+  const onIt = (p: Vec2): boolean =>
+    gone !== undefined && Math.abs(p.y + BARREL_R - gone.y) < 0.5 && p.x + BARREL_R > gone.x && p.x - BARREL_R < gone.x + gone.w;
+  const rest: Draft = { ...draft, blocks: draft.blocks.filter((_, j) => j !== index), barrels: draft.barrels.filter((p) => !onIt(p)) };
+  return draft.barrels.filter(onIt).reduce((d, p) => {
+    const dropped = addBarrel(d, p);
+    return dropped.ok ? dropped.value : d;
+  }, rest);
 };
 
 /** Removes what is under the tap: a barrel first, then the top-most block, then a zone. */
@@ -113,7 +136,7 @@ export const removeAt = (draft: Draft, p: Vec2): Draft => {
   if (barrel >= 0) return { ...draft, barrels: draft.barrels.filter((_, j) => j !== barrel) };
   for (let i = draft.blocks.length - 1; i >= 0; i--) {
     const b = draft.blocks[i];
-    if (b && contains(b, p)) return { ...draft, blocks: draft.blocks.filter((_, j) => j !== i) };
+    if (b && contains(b, p)) return removeBlock(draft, i);
   }
   for (let i = draft.zones.length - 1; i >= 0; i--) {
     const z = draft.zones[i];
